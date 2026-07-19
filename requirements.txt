@@ -1,0 +1,33 @@
+# MemoryAgent — Qwen Cloud Hackathon (Track 1)
+# Core
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.10.0
+python-dotenv>=1.0.0
+
+# Qwen Cloud (OpenAI-compatible)
+openai>=1.55.0
+
+# Optional additional providers (lazy-imported)
+# anthropic>=0.40.0
+# google-genai>=1.0.0
+
+# Semantic cache
+sentence-transformers>=3.3.0
+
+# Auth
+python-jose[cryptography]>=3.3.0
+passlib[bcrypt]>=1.7.4
+
+# PII detection (optional, regex fallback works)
+# presidio-analyzer>=2.2.0
+# presidio-anonymizer>=2.2.0
+
+# Storage
+aiosqlite>=0.20.0
+sqlalchemy[asyncio]>=2.0.0
+
+# Testing
+pytest>=8.0.0
+pytest-asyncio>=0.24.0
+httpx>=0.28.0
