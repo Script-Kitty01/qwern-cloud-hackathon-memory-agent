@@ -1,0 +1,36 @@
+# =============================================================================
+# MemoryAgent — Docker Compose for Alibaba Cloud ECS Deployment
+# =============================================================================
+# Deploy on Alibaba Cloud ECS:
+#   1. Copy this file to your ECS instance
+#   2. Set DASHSCOPE_API_KEY in .env
+#   3. Run: docker compose up -d
+# =============================================================================
+
+version: "3.9"
+
+services:
+  memory-agent:
+    build: .
+    image: memory-agent:latest
+    container_name: memory-agent
+    ports:
+      - "8000:8000"
+    environment:
+      - DASHSCOPE_API_KEY=${DASHSCOPE_API_KEY}
+      - MEMORY_DB_PATH=/app/data/memory_store.db
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-60}
+    volumes:
+      - memory_data:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  memory_data:
+    driver: local

@@ -223,8 +223,8 @@ async def chat_completions(
     # Add user turn to memory
     memory.add_turn(session_id, "user", masked_prompt)
 
-    # Build full context from memory
-    context_messages = memory.build_context(session_id, system_message)
+    # Build full context from memory (with semantic vector search)
+    context_messages = memory.build_context(session_id, system_message, user_query=masked_prompt)
 
     # 7. Route and execute
     ctx = RoutingContext(

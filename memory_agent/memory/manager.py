@@ -1,8 +1,12 @@
-"""Conversation memory manager with auto-summarization.
+"""Conversation memory manager with vector-based persistent memory.
 
-Stores turn history per session_id. When the conversation exceeds
-`summarize_threshold` turns, older turns are compressed into a
-running summary to keep context within model limits.
+Features:
+- Per-session turn history with auto-summarization
+- Vector-based semantic memory for cross-session recall
+- Automatic preference extraction from conversations
+- Ebbinghaus-style forgetting curve for memory decay
+- SQLite-backed persistence for cross-session continuity
+- Context window management for Qwen models (up to 32K tokens)
 """
 
 from __future__ import annotations
@@ -10,6 +14,9 @@ from __future__ import annotations
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field
+from typing import Optional
+
+from .vector_store import VectorMemoryStore, Memory
 
 
 @dataclass
@@ -40,13 +47,15 @@ class Session:
 
 
 class MemoryManager:
-    """Manages conversation memory across sessions.
+    """Manages conversation memory across sessions with vector persistence.
 
     Features:
-    - Per-session turn history
-    - Automatic summarization of older turns
+    - Per-session turn history with auto-summarization
+    - Vector-based semantic memory for cross-session recall
+    - Automatic preference extraction from conversations
+    - Ebbinghaus-style forgetting curve for memory decay
+    - SQLite-backed persistence for cross-session continuity
     - Context window management for Qwen models (up to 32K tokens)
-    - Session TTL for cleanup
     """
 
     MAX_CONTEXT_TOKENS = 28000  # leave room for response
@@ -57,6 +66,7 @@ class MemoryManager:
         max_turns: int = 20,
         summarize_threshold: int = 10,
         session_ttl: int = 3600,
+        vector_store: VectorMemoryStore | None = None,
     ) -> None:
         self._sessions: dict[str, Session] = defaultdict(
             lambda: Session(session_id="")
@@ -64,6 +74,7 @@ class MemoryManager:
         self.max_turns = max_turns
         self.summarize_threshold = summarize_threshold
         self.session_ttl = session_ttl
+        self.vector_store = vector_store or VectorMemoryStore()
 
     def get_or_create(self, session_id: str) -> Session:
         """Get existing session or create a new one."""
@@ -75,10 +86,21 @@ class MemoryManager:
         return self._sessions[session_id]
 
     def add_turn(self, session_id: str, role: str, content: str) -> None:
-        """Add a turn to the session history."""
+        """Add a turn to the session history and vector memory."""
         session = self.get_or_create(session_id)
         tokens = self._estimate_tokens(content)
         session.turns.append(Turn(role=role, content=content, tokens=tokens))
+
+        # Store in vector memory for semantic retrieval
+        self.vector_store.add(
+            session_id=session_id,
+            content=content,
+            role=role,
+        )
+
+        # Auto-extract preferences from user messages
+        if role == "user":
+            self._maybe_extract_preference(session_id, content)
 
         # Trim old turns if exceeding max
         while len(session.turns) > self.max_turns:
@@ -94,22 +116,51 @@ class MemoryManager:
             self._maybe_summarize(session)
 
     def build_context(
-        self, session_id: str, system_prompt: str = ""
+        self, session_id: str, system_prompt: str = "", user_query: str = ""
     ) -> list[dict[str, str]]:
-        """Build the message list for the LLM, including memory context."""
+        """Build the message list for the LLM, including memory context.
+
+        Incorporates:
+        - System prompt with conversation summary
+        - Relevant semantic memories from vector store
+        - User preferences from past conversations
+        - Recent turns
+        """
         session = self.get_or_create(session_id)
         messages = []
 
         # System prompt with summary context
         full_system = system_prompt
+
+        # Add relevant semantic memories
+        if user_query:
+            relevant = self.vector_store.search(
+                query=user_query,
+                session_id=session_id,
+                top_k=3,
+                min_similarity=0.3,
+            )
+            if relevant:
+                memory_lines = ["[Relevant past context]"]
+                for mem, score in relevant:
+                    memory_lines.append(f"- {mem.content[:200]} (relevance: {score:.2f})")
+                full_system += "\n\n" + "\n".join(memory_lines)
+
+        # Add user preferences
+        prefs = self.vector_store.get_preferences(session_id)
+        if prefs:
+            pref_lines = ["[User preferences]"]
+            for p in prefs:
+                pref_lines.append(f"- {p.content}")
+            full_system += "\n\n" + "\n".join(pref_lines)
+
         if session.summary:
-            full_system = (
-                f"{system_prompt}\n\n"
-                f"[Conversation history summary]\n{session.summary}"
-            ).strip()
+            full_system += (
+                f"\n\n[Conversation history summary]\n{session.summary}"
+            )
 
         if full_system:
-            messages.append({"role": "system", "content": full_system})
+            messages.append({"role": "system", "content": full_system.strip()})
 
         # Recent turns
         for turn in session.turns:
@@ -118,8 +169,28 @@ class MemoryManager:
         return messages
 
     def clear(self, session_id: str) -> None:
-        """Clear a session's memory."""
+        """Clear a session's memory (both turns and vector store)."""
         self._sessions.pop(session_id, None)
+        # Vector store memories decay naturally; we don't force-delete
+        # to preserve cross-session preferences
+
+    def _maybe_extract_preference(self, session_id: str, content: str) -> None:
+        """Extract and store user preferences from conversation."""
+        lower = content.lower()
+        preference_signals = [
+            "i prefer", "i like", "i want", "i need", "my favorite",
+            "i don't like", "i hate", "always", "never",
+            "my name is", "i am", "i work", "remember this",
+        ]
+        if any(signal in lower for signal in preference_signals):
+            self.vector_store.extract_preference(session_id, content)
+
+    def get_stats(self) -> dict:
+        """Return combined memory statistics."""
+        return {
+            "sessions": len(self._sessions),
+            "vector_store": self.vector_store.stats(),
+        }
 
     def _maybe_summarize(self, session: Session) -> None:
         """Compress older turns into the summary.
