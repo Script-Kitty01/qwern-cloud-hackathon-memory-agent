@@ -1,0 +1,35 @@
+# =============================================================================
+# MemoryAgent — Kubernetes Service for Alibaba Cloud ACK
+# =============================================================================
+# Exposes the MemoryAgent deployment via LoadBalancer on ACK.
+# Apply after deployment.yaml:
+#   kubectl apply -f k8s/service.yaml
+# =============================================================================
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: memory-agent
+  labels:
+    app: memory-agent
+    track: hackathon-track1
+  annotations:
+    alibaba.cloud/service: "DashScope API, ACK"
+    service.beta.kubernetes.io/alibaba-cloud-loadbalancer-spec: "slb.s1.small"
+spec:
+  type: LoadBalancer
+  selector:
+    app: memory-agent
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP
+    - name: https
+      port: 443
+      targetPort: 8000
+      protocol: TCP
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800
