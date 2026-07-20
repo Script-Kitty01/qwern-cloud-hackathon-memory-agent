@@ -76,6 +76,7 @@ class MemoryAgentConfig:
     # Observability
     log_level: str = "INFO"
     log_format: str = "json"
+    log_dir: str = ""
 
 
 def _load_dotenv(path: str = ".env") -> None:
@@ -120,6 +121,7 @@ def load_config() -> MemoryAgentConfig:
         memory_summarize_threshold=int(os.environ.get("MEMORY_SUMMARIZE_THRESHOLD", "10")),
         log_level=os.environ.get("LOG_LEVEL", "INFO"),
         log_format=os.environ.get("LOG_FORMAT", "json"),
+        log_dir=os.environ.get("LOG_DIR", str(LOG_DIR)),
     )
 
     # --- Qwen Cloud (primary provider) ---

@@ -25,18 +25,23 @@ class QwenProvider(ProviderClient):
     async def complete(
         self,
         model: str,
-        system: str,
-        user: str,
+        system: str = "",
+        user: str = "",
+        messages: list[dict[str, str]] | None = None,
         max_tokens: int = 512,
         temperature: float = 0.0,
         stop: list[str] | None = None,
     ) -> ProviderResponse:
         start = self._timed()
 
-        messages = []
-        if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": user})
+        if messages is not None:
+            # Use the full context messages directly (includes memory, turns, etc.)
+            pass
+        else:
+            messages = []
+            if system:
+                messages.append({"role": "system", "content": system})
+            messages.append({"role": "user", "content": user})
 
         kwargs = {
             "model": model,

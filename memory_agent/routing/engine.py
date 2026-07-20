@@ -27,12 +27,17 @@ class RoutingEngine:
     async def decide_and_execute(
         self,
         ctx: RoutingContext,
-        system: str,
-        user: str,
+        system: str = "",
+        user: str = "",
+        messages: list[dict[str, str]] | None = None,
         max_tokens: int = 512,
         temperature: float = 0.0,
     ) -> tuple[ProviderResponse, list[ModelScore]]:
-        """Score all models, try best first, fallback on failure."""
+        """Score all models, try best first, fallback on failure.
+
+        If `messages` is provided, it is passed directly to the provider
+        (includes full memory context, turns, etc.).
+        """
         rankings = self._scorer.score_all(ctx)
 
         if not rankings:
@@ -55,6 +60,7 @@ class RoutingEngine:
                     model=rank.model,
                     system=system,
                     user=user,
+                    messages=messages,
                     max_tokens=max_tokens,
                     temperature=temperature,
                 )

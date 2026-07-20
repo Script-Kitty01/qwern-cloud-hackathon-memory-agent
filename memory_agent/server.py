@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
         max_per_minute=cfg.rate_limit_per_minute,
         burst=cfg.rate_limit_burst,
     )
-    logger = GatewayLogger(log_dir=str(cfg.LOG_DIR) if cfg.LOG_DIR else "", level=cfg.log_level)
+    logger = GatewayLogger(log_dir=cfg.log_dir or "", level=cfg.log_level)
     pii_scanner = PIIScanner(enabled=cfg.pii_scan_enabled, mask_enabled=cfg.pii_mask_enabled)
     injection_detector = InjectionDetector(enabled=cfg.prompt_injection_check)
     cache = SemanticCache(
@@ -239,6 +239,7 @@ async def chat_completions(
             ctx=ctx,
             system=system_message,
             user=masked_prompt,
+            messages=context_messages,
             max_tokens=req.max_tokens,
             temperature=req.temperature,
         )

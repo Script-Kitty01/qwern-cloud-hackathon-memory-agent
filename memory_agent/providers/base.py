@@ -36,13 +36,18 @@ class ProviderClient(ABC):
     async def complete(
         self,
         model: str,
-        system: str,
-        user: str,
+        system: str = "",
+        user: str = "",
+        messages: list[dict[str, str]] | None = None,
         max_tokens: int = 512,
         temperature: float = 0.0,
         stop: list[str] | None = None,
     ) -> ProviderResponse:
-        """Send a completion request and return a unified response."""
+        """Send a completion request and return a unified response.
+
+        If `messages` is provided, it is used directly as the full message list.
+        Otherwise, a simple [system, user] pair is constructed from `system` and `user`.
+        """
         ...
 
     def _timed(self) -> float:

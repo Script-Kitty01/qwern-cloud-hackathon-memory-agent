@@ -1,0 +1,51 @@
+﻿<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Qwen Cloud MemoryAgent Architecture</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+      body {
+        background: #0d1117;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        font-family: system-ui;
+      }
+      #diagram {
+        background: #0d1117;
+        padding: 40px;
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="diagram" class="mermaid">
+      flowchart TB CLIENT["Web App / API Consumer - OpenAI-compatible SDK"]
+      AUTH["Auth Middleware - JWT HS256, X-API-Key, Rate Limiting"]
+      GUARD["Security Guard - PII Detection, Prompt Injection Scanner"]
+      CACHE["Semantic Cache - sentence-transformers, all-MiniLM-L6-v2, 384-dim"]
+      ROUTER["Model Router - Task complexity to model tier"] QMAX["qwen-max -
+      Complex reasoning"] QPLUS["qwen-plus - Balanced"] QTURBO["qwen-turbo -
+      Fast/simple"] Q72B["qwen2.5-72b-instruct"] Q32B["qwen2.5-32b-instruct"]
+      Q7B["qwen2.5-7b-instruct"] EMBED["Embedding Store - cosine similarity
+      search"] FORGET["Ebbinghaus Forgetting - decay = e^(-t/tau)"]
+      SESSIONS["Session Manager - SQLite persistence"] CONTEXT["Context Builder
+      - Top-K memories + conversation"] SQLITE["SQLite DB - sessions, memories,
+      embeddings, logs"] LOGS["Structured JSON logs - request_id, latency_ms,
+      tokens_used, cost_usd"] HEALTH["GET /health - service status"] CLIENT
+      -->|POST /v1/chat/completions| AUTH AUTH --> GUARD GUARD --> CACHE CACHE
+      -->|cache miss| ROUTER CACHE -->|cache hit| CONTEXT ROUTER --> QMAX ROUTER
+      --> QPLUS ROUTER --> QTURBO ROUTER --> Q72B ROUTER --> Q32B ROUTER --> Q7B
+      QMAX & QPLUS & QTURBO & Q72B & Q32B & Q7B --> CONTEXT CONTEXT --> ROUTER
+      ROUTER -->|response| CLIENT EMBED --> SQLITE SESSIONS --> SQLITE FORGET
+      --> SESSIONS CONTEXT --> EMBED CONTEXT --> SESSIONS AUTH --> LOGS ROUTER
+      --> LOGS CACHE --> LOGS HEALTH --> LOGS
+    </div>
+    <script>
+      mermaid.initialize({ theme: "dark", securityLevel: "loose" });
+    </script>
+  </body>
+</html>
